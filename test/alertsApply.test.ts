@@ -78,6 +78,53 @@ function report(result: CliResult) {
 }
 
 describe("alerts apply", () => {
+  it("distinguishes server defaults from non-default settings omitted by a rule file", async () => {
+    const custom = liveRule("Custom", secondId);
+    const condition = {
+      ...custom.condition,
+      alertOnAbsent: true,
+      absentFor: 5,
+    };
+    const notificationSettings = {
+      ...custom.notificationSettings,
+      newGroupEvalDelay: "1m",
+    };
+    await withFiles(
+      { "custom.json": definition("Custom"), "defaults.json": definition() },
+      async (dir) => {
+        await withServer(
+          "v0.144.0",
+          [liveRule(), { ...custom, condition, notificationSettings }],
+          async ({ url, requests }) => {
+            const result = await runCli(url, [
+              "alerts",
+              "apply",
+              "--dir",
+              dir,
+              "--json",
+            ]);
+            expect(report(result).results).toMatchObject([
+              {
+                action: "update",
+                changes: [
+                  { path: "/condition" },
+                  { path: "/notificationSettings" },
+                ],
+                error: null,
+              },
+              { action: "unchanged", changes: [], error: null },
+            ]);
+            expect(
+              requests
+                .filter(({ method }) => method === "PUT")
+                .map(({ body }) => body),
+            ).toEqual([definition("Custom")]);
+          },
+        );
+      },
+    );
+  });
+
   it.each([false, true])(
     "replaces an empty object and detects an ignored replacement (ignored=%s)",
     async (ignored) => {
@@ -947,7 +994,20 @@ async function withServer(
     const rule = state.rules[index];
     if (rule === undefined)
       return { status: 404, body: { message: "not found" } };
-    if (request.method === "GET") return success(rule);
+    if (request.method === "GET")
+      return success({
+        ...rule,
+        condition: {
+          alertOnAbsent: false,
+          absentFor: 0,
+          seasonality: "",
+          ...rule.condition,
+        },
+        notificationSettings: {
+          newGroupEvalDelay: "0s",
+          ...rule.notificationSettings,
+        },
+      });
     if (request.method === "PUT") {
       const saved = {
         ...structuredClone(request.body),

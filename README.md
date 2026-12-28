@@ -148,6 +148,8 @@ signoz-agent alerts inspect <rule-id> --json \
 
 An exported definition applies as `unchanged`. Edit its writable fields to update that rule, or change `alert` to a new name to create a rule. Applying a directory containing one file creates or updates just that definition; `--dry-run` provides the change preview.
 
+Rule files can omit the SigNoz defaults `condition.alertOnAbsent: false`, `condition.absentFor: 0`, `condition.seasonality: ""`, and `notificationSettings.newGroupEvalDelay: "0s"`. The CLI treats these defaults as equivalent to missing fields during comparison and verification. A non-default value in a supplied section still produces a change.
+
 - No matching name: `create` with `POST /api/v2/rules`; the new id is reported.
 - One matching name with different supplied fields: `update` with `PUT /api/v2/rules/{id}`. The file is the whole replacement payload, so include all fields you intend to retain. To clear an optional value, include the empty or null value accepted by SigNoz. Comparison checks the supplied fields and treats equivalent durations as equal.
 - One matching name with equivalent fields: `unchanged`, with no write.

@@ -310,12 +310,18 @@ function sameValue(before: unknown, after: unknown, path: string): boolean {
   if (isDeepStrictEqual(before, after)) {
     return true;
   }
-  // Optional rule fields can disappear from JSON when cleared.
+  // SigNoz can omit cleared fields or populate defaults on readback.
   if (before === undefined || after === undefined) {
     const value = before === undefined ? after : before;
     return (
       value === null ||
       (Array.isArray(value) && value.length === 0) ||
+      (path === "/condition/alertOnAbsent" && value === false) ||
+      (path === "/condition/absentFor" && value === 0) ||
+      (path === "/condition/seasonality" && value === "") ||
+      (path === "/notificationSettings/newGroupEvalDelay" &&
+        typeof value === "string" &&
+        durationSeconds(value) === 0) ||
       ((path === "/description" || path === "/source") && value === "")
     );
   }
